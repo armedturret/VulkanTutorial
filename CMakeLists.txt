@@ -62,7 +62,7 @@ target_compile_definitions(VulkanTutorial PUBLIC
     GLFW_INCLUDE_VULKAN=1 # setup glfw for vulkan
 )
 
-add_slang_shader_target(TriangleShader SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/shaders/BasicTriangle.slang)
+add_slang_shader_target(TriangleShader SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/shaders/SimpleShader.slang)
 
 set_property(TARGET VulkanTutorial PROPERTY CXX_STANDARD 20)
 

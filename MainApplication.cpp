@@ -44,6 +44,7 @@ void MainApplication::initVulkan()
     createImageViews();
     createGraphicsPipeline();
     createCommandPool();
+    createVertexBuffer();
     createCommandBuffers();
     createSyncObjects();
 }
@@ -496,8 +497,16 @@ void MainApplication::createGraphicsPipeline()
         .pSpecializationInfo = nullptr // optional compile time "uniforms"
     };
     vk::PipelineShaderStageCreateInfo shaderStages[] = { vertShaderStageInfo, fragShaderStageInfo };
-    // Normally specifies layout of vertex buffers, empty for now
-    vk::PipelineVertexInputStateCreateInfo vertexInputInfo;
+    // Specify layout of vertex buffers
+    auto bindingDesc = Vertex::getBindingDescription();
+    auto attribDescs = Vertex::getAttributeDesciptions();
+    vk::PipelineVertexInputStateCreateInfo vertexInputInfo
+    {
+        .vertexBindingDescriptionCount = 1,
+        .pVertexBindingDescriptions = &bindingDesc,
+        .vertexAttributeDescriptionCount = static_cast<uint32_t>(attribDescs.size()),
+        .pVertexAttributeDescriptions = attribDescs.data()
+    };
 
     // Tells vulkan to render like GL_TRIANGLES
     vk::PipelineInputAssemblyStateCreateInfo inputAssembly{
@@ -621,6 +630,56 @@ void MainApplication::createCommandBuffers()
         .commandBufferCount = MAX_FRAMES_IN_FLIGHT
     };
     m_commandBuffers = vk::raii::CommandBuffers(m_device, allocInfo);
+}
+
+void MainApplication::createVertexBuffer()
+{
+    assert(m_device != nullptr);
+    cout << "Creating vertex buffers..." << endl;
+
+    vk::BufferCreateInfo bufferInfo
+    {
+        .size = sizeof(vertices[0]) * vertices.size(),
+        .usage = vk::BufferUsageFlagBits::eVertexBuffer,
+        .sharingMode = vk::SharingMode::eExclusive // only this graphics queue can use this buffer
+    };
+    m_vertexBuffer = vk::raii::Buffer(m_device, bufferInfo);
+
+    vk::MemoryRequirements memRequirements = m_vertexBuffer.getMemoryRequirements();
+    uint32_t memoryTypeIndex = findMemoryType(
+        memRequirements.memoryTypeBits,
+        // needs to be modifiable by host AND immediately copy the data into the buffer
+        vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent
+    );
+    vk::MemoryAllocateInfo memoryAllocateInfo{
+        .allocationSize = memRequirements.size,
+        .memoryTypeIndex = memoryTypeIndex
+    };
+    m_vertexBufferMemory = vk::raii::DeviceMemory(m_device, memoryAllocateInfo);
+    // 0 here is offset within memory to allocate vertex buffer
+    // needs to be divisible by memRequirements.alignment
+    m_vertexBuffer.bindMemory(*m_vertexBufferMemory, 0);
+
+    // map in the memory (this sucks doo doo for performance normally)
+    void* data = m_vertexBufferMemory.mapMemory(0, bufferInfo.size);
+    memcpy(data, vertices.data(), bufferInfo.size);
+    m_vertexBufferMemory.unmapMemory();
+}
+
+std::uint32_t MainApplication::findMemoryType(std::uint32_t typeFilter, vk::MemoryPropertyFlags expectedProperties)
+{
+    vk::PhysicalDeviceMemoryProperties memProperties = m_physicalDevice.getMemoryProperties();
+
+    for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++)
+    {
+        // does this memory have the correct type AND the expected properties?
+        if ((typeFilter & (1 << i)) 
+            && (memProperties.memoryTypes[i].propertyFlags & expectedProperties) == expectedProperties)
+        {
+            return i;
+        }
+    }
+    throw runtime_error("No suitable memory!");
 }
 
 void MainApplication::createSyncObjects()
@@ -813,8 +872,10 @@ void MainApplication::recordCommandBuffer(std::uint32_t imageIndex)
             1.0f)); // max depth
     commandBuffer.setScissor(0, vk::Rect2D(vk::Offset2D(0, 0), m_swapchainExtent));
 
-    // 700+ lines of code in.... draw a triangle
-    commandBuffer.draw(3, 1, 0, 0);
+    // no offsets into the vertex buffer at all
+    commandBuffer.bindVertexBuffers(0, *m_vertexBuffer, { 0 });
+
+    commandBuffer.draw(static_cast<uint32_t>(vertices.size()), 1, 0, 0);
 
     commandBuffer.endRendering();
 

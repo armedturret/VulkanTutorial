@@ -1,9 +1,11 @@
 #pragma once
 
+#include <vector>
+
 #include <GLFW/glfw3.h>
 #include <vulkan/vulkan_raii.hpp>
 
-#include <vector>
+#include "Structs.hpp"
 
 constexpr unsigned int WINDOW_WIDTH = 1280;
 constexpr unsigned int WINDOW_HEIGHT = 720;
@@ -24,6 +26,16 @@ const std::vector<char const*> validationLayers = {
 
 const std::vector<const char*> requiredDeviceExtensions = {
     vk::KHRSwapchainExtensionName // swapchain extension necessary for rendering to windows
+};
+
+// Data for our renderer
+const std::vector<Vertex> vertices = {
+    {{-0.25f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+    {{0.0f, 0.5f}, {0.0f, 1.0f, 0.0f}},
+    {{-0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
+    {{0.25f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+    {{0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
+    {{0.0f, 0.5f}, {0.0f, 0.0f, 1.0f}}
 };
 
 class MainApplication {
@@ -79,6 +91,9 @@ private:
     void createCommandPool();
     void createCommandBuffers();
 
+    void createVertexBuffer();
+    std::uint32_t findMemoryType(std::uint32_t typeFilter, vk::MemoryPropertyFlags expectedProperties);
+
     void createSyncObjects();
 
     // main loop functions
@@ -103,10 +118,12 @@ private:
     vk::raii::Context m_context;
     vk::raii::Instance m_instance = nullptr;
     vk::raii::PhysicalDevice m_physicalDevice = nullptr;
+
     // logical device tied to the physical one
     vk::raii::Device m_device = nullptr;
     vk::raii::Queue m_graphicsQueue = nullptr;
     std::uint32_t m_queueIndex = -1;
+
     // window surface to render to
     vk::raii::SurfaceKHR m_surface = nullptr;
     vk::raii::SwapchainKHR m_swapchain = nullptr;
@@ -114,17 +131,24 @@ private:
     std::vector<vk::raii::ImageView> m_swapchainImageViews;
     vk::SurfaceFormatKHR m_swapchainSurfaceFormat;
     vk::Extent2D m_swapchainExtent;
+
     // graphics pipeline stuff
     vk::raii::PipelineLayout m_pipelineLayout = nullptr;
     vk::raii::Pipeline m_graphicsPipeline = nullptr;
+
     // rendering stuff
     vk::raii::CommandPool m_commandPool = nullptr;
     std::vector<vk::raii::CommandBuffer> m_commandBuffers;
+    vk::raii::Buffer m_vertexBuffer = nullptr;
+    vk::raii::DeviceMemory m_vertexBufferMemory = nullptr;
+
     // frame index for accessing command buffers + presentation semaphores
     std::uint32_t m_frameIndex = 0;
+
     // semaphores = gpu side synchronization
     std::vector<vk::raii::Semaphore> m_presentCompleteSemaphores;
     std::vector<vk::raii::Semaphore> m_renderFinishedSemaphores;
+
     // fence = cpu to gpu sychnronization (i.e. block program for something)
     std::vector<vk::raii::Fence> m_frameFences;
 
